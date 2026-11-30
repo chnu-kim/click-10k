@@ -1,0 +1,11 @@
+{
+  "name": "click-10k",
+  "private": true,
+  "scripts": {
+    "serve": "node tests/server.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.52.0"
+  }
+}

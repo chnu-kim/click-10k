@@ -134,23 +134,33 @@ FACES.forEach(f=>{const i=new Image();i.src='img/'+f.src+'.png'});
 $('cfaces').innerHTML=FACES.map(()=>'<div class="cface"><img alt=""></div>').join('');
 $('cfaces').querySelectorAll('img').forEach((im,i)=>frame(im,FACES[i]));
 let st={n:0,miss:0,active:0,best:0,done:false};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.n==='number')st=Object.assign(st,s)}catch(e){}
+const num=(v,max)=>Number.isFinite(v)&&v>0?Math.min(Math.floor(v),max):0;
+try{
+  const s=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(s&&typeof s==='object'){
+    st.n=num(s.n,GOAL);st.miss=num(s.miss,1e9);st.active=num(s.active,1e12);st.best=Math.min(num(s.best,GOAL),st.n);
+    st.done=st.n>=GOAL;
+  }
+}catch(e){}
 let combo=0,last=0,recent=[],px=-999,py=-999,lineIdx=-1,muted=false;
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const fmt=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const lineOf=n=>{let i=0;LINES.forEach((l,k)=>{if(n>=l[0])i=k});return i};
 
-let ctx=null,buf={};
-const loadSound=async()=>{
-  try{
-    ctx=new (window.AudioContext||window.webkitAudioContext)();
-    for(const k of ['tick','impact']){const r=await fetch('sounds/'+k+'.mp3');buf[k]=await ctx.decodeAudioData(await r.arrayBuffer())}
-  }catch(e){ctx=null}
-};
+/* sounds are fetched and decoded at load; playback skips each file's leading silence */
+let ctx=null;const buf={},lead={};
+/* start where the sound reaches a quarter of its peak, minus 10ms so the attack isn't clipped */
+const firstSound=b=>{const d=b.getChannelData(0);let p=0;for(let i=0;i<d.length;i++)p=Math.max(p,Math.abs(d[i]));const t=p/4;for(let i=0;i<d.length;i++)if(Math.abs(d[i])>=t)return Math.max(0,i/b.sampleRate-0.01);return 0};
+try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  ['tick','impact'].forEach(k=>fetch('sounds/'+k+'.mp3').then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>{buf[k]=b;lead[k]=firstSound(b)}).catch(()=>{}));
+}catch(e){ctx=null}
+const unlock=()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})};
+window.addEventListener('pointerdown',unlock,{capture:true});
 const play=(k,vol)=>{
   if(muted||!ctx||!buf[k])return;
-  try{if(ctx.state==='suspended')ctx.resume();const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=vol;s.buffer=buf[k];s.connect(g).connect(ctx.destination);s.start()}catch(e){}
+  try{unlock();const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=vol;s.buffer=buf[k];s.connect(g).connect(ctx.destination);s.start(0,lead[k]||0)}catch(e){}
 };
 
 function move(){
@@ -196,7 +206,6 @@ function finish(){
 face.addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopPropagation();
   if(!e.isTrusted||st.done)return;          // synthetic events don't count
-  if(!ctx)loadSound();
   const now=performance.now();
   if(now-last<40)return;                     // caps at 25 clicks per second
   if(last&&now-last<IDLE)st.active+=now-last;
