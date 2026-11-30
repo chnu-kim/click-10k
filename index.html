@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>만 번 클릭</title>
+<link rel="icon" href="img/something.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a silly endurance game among friends
+   IDEA an arcade cabinet screen; the friend's face is the only button
+   PICTURE the arena with the face hopping around, swapping faces per stage
+   COLOUR arcade yellow ground, black ink, red progress, white arena
+   TYPE Black Han Sans + Noto Sans KR
+   LAYOUT header strip (title, giant count, bar, stats) over a full-height arena; same on phone */
+:root{--bg:#ffd400;--ink:#111;--red:#e6261f;--blue:#0a5cff;--paper:#fff;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+header{padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,4vw,env(safe-area-inset-right,0px)) 10px max(16px,4vw,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+h1{font:400 clamp(24px,4vw,36px)/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:-.01em}
+.line{font-size:15px;font-weight:700;margin:2px 0 0}
+.count{font:400 clamp(44px,9vw,80px)/.9 "Black Han Sans",sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.count small{font-size:.36em;opacity:.55}
+.bar{grid-column:1/-1;height:16px;border:3px solid var(--ink);border-radius:99px;background:var(--paper);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .12s}
+.bar u{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);opacity:.25}
+.stats{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;font-size:14px;font-weight:700}
+.stats b{font-variant-numeric:tabular-nums;font-weight:900}
+.stats .sp{flex:1}
+.btn{font:700 14px "Noto Sans KR",sans-serif;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:99px;padding:6px 14px;min-height:36px;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn.warn{background:var(--red);color:#fff}
+#arena{flex:1;position:relative;margin:0 max(16px,4vw,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,4vw,env(safe-area-inset-left,0px));border:4px solid var(--ink);border-radius:20px;background:var(--paper) radial-gradient(#0000001a 1.6px,transparent 1.8px) 0 0/18px 18px;overflow:hidden;cursor:crosshair;box-shadow:6px 6px 0 var(--ink)}
+#face{position:absolute;left:0;top:0;width:var(--s);height:var(--s);--s:clamp(84px,15vmin,140px);padding:0;border:4px solid var(--ink);border-radius:50%;background:#fff;overflow:hidden;cursor:pointer;box-shadow:4px 4px 0 var(--ink);touch-action:none}
+#face img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;pointer-events:none;display:block}
+#face.hit{transform:scale(.88)}
+.pop{position:absolute;font:400 22px "Black Han Sans",sans-serif;pointer-events:none;animation:up .6s ease-out forwards;color:var(--red);paint-order:stroke;-webkit-text-stroke:0}
+.pop.miss{color:#888;font-size:16px}
+@keyframes up{to{transform:translateY(-44px);opacity:0}}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);font:400 clamp(22px,5vw,40px)/1.1 "Black Han Sans",sans-serif;padding:14px 24px;border-radius:14px;text-align:center;pointer-events:none;white-space:nowrap;animation:fade 1.6s forwards}
+@keyframes fade{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;font-weight:700;color:#555;pointer-events:none}
+#clear{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px max(16px,5vw);text-align:center;z-index:5}
+#clear h2{font:400 clamp(44px,10vw,96px)/1 "Black Han Sans",sans-serif;margin:0}
+.faces{display:grid;grid-template-columns:repeat(4,minmax(0,96px));gap:10px}
+.faces img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 25%;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;width:min(560px,100%)}
+.res div{background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:10px}
+.res b{display:block;font:400 26px "Black Han Sans",sans-serif;white-space:nowrap}
+.res span{font-size:13px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.pop,.banner{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>만 번 클릭</h1>
+    <p class="line" id="line">이걸 진짜 하겠다고?</p>
+  </div>
+  <div class="count"><span id="n">0</span><small> / 10,000</small></div>
+  <div class="bar"><i id="fill"></i><u style="left:25%"></u><u style="left:50%"></u><u style="left:75%"></u></div>
+  <div class="stats">
+    <span>속도 <b id="cps">0.0</b>/초</span>
+    <span>콤보 <b id="combo">0</b></span>
+    <span>빗나감 <b id="miss">0</b></span>
+    <span>플레이 <b id="time">0:00</b></span>
+    <span class="sp"></span>
+    <button class="btn" id="mute" type="button">소리 켜짐</button>
+    <button class="btn" id="reset" type="button">처음부터</button>
+  </div>
+</header>
+<main id="arena">
+  <button id="face" type="button" tabindex="-1" aria-label="얼굴 클릭"><img id="faceImg" src="img/something.png" alt="" draggable="false"></button>
+  <p class="hint" id="hint">얼굴을 클릭하세요. 클릭할 때마다 자리를 옮깁니다.</p>
+</main>
+<section id="clear" hidden>
+  <h2>클리어!</h2>
+  <div class="faces"><img src="img/something.png" alt=""><img src="img/impressed.png" alt=""><img src="img/ghost.png" alt=""><img src="img/joker.png" alt=""></div>
+  <p class="line">만 번을 다 눌렀습니다. 손목에게 사과하세요.</p>
+  <div class="res">
+    <div><b id="rTime">0:00</b><span>플레이 시간</span></div>
+    <div><b id="rCps">0</b><span>평균 초당 클릭</span></div>
+    <div><b id="rMiss">0</b><span>빗나간 클릭</span></div>
+    <div><b id="rCombo">0</b><span>최고 콤보</span></div>
+  </div>
+  <button class="btn" id="again" type="button">다시 하기</button>
+</section>
+<script>
+{
+const GOAL=10000, KEY='click10k-v1', IDLE=8000;
+const STAGES=[
+  {at:0,img:'something',line:'이걸 진짜 하겠다고?'},
+  {at:2500,img:'impressed',line:'2,500번. 생각보다 진심인데?'},
+  {at:5000,img:'ghost',line:'절반 돌파. 영혼이 빠져나가는 중'},
+  {at:7500,img:'joker',line:'7,500번. 이제 돌아갈 수 없다'}
+];
+const $=id=>document.getElementById(id);
+const arena=$('arena'), face=$('face'), img=$('faceImg');
+let st={n:0,miss:0,active:0,best:0,done:false};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.n==='number')st=Object.assign(st,s)}catch(e){}
+let combo=0,last=0,recent=[],px=-999,py=-999,stage=-1,muted=false;
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const fmt=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const stageOf=n=>{let i=0;STAGES.forEach((s,k)=>{if(n>=s.at)i=k});return i};
+
+/* sound via Web Audio so rapid ticks overlap cleanly */
+let ctx=null,buf={};
+const loadSound=async()=>{
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    for(const k of ['tick','impact']){const r=await fetch('sounds/'+k+'.mp3');buf[k]=await ctx.decodeAudioData(await r.arrayBuffer())}
+  }catch(e){ctx=null}
+};
+const play=(k,vol)=>{
+  if(muted||!ctx||!buf[k])return;
+  try{if(ctx.state==='suspended')ctx.resume();const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=vol;s.buffer=buf[k];s.connect(g).connect(ctx.destination);s.start()}catch(e){}
+};
+
+function move(){
+  const W=arena.clientWidth,H=arena.clientHeight,s=face.offsetWidth;
+  const mx=Math.max(0,W-s),my=Math.max(0,H-s-28);
+  let x,y,t=0;
+  do{x=Math.random()*mx;y=Math.random()*my;t++}while(t<30&&Math.hypot(x-px,y-py)<s*1.3);
+  px=x;py=y;face.style.transform='';face.style.left=x+'px';face.style.top=y+'px';
+}
+
+function pop(x,y,text,cls){
+  const r=arena.getBoundingClientRect(),el=document.createElement('span');
+  el.className='pop'+(cls?' '+cls:'');el.textContent=text;
+  el.style.left=(x-r.left-10)+'px';el.style.top=(y-r.top-20)+'px';
+  arena.appendChild(el);setTimeout(()=>el.remove(),650);
+}
+
+function banner(text){
+  const el=document.createElement('div');el.className='banner';el.textContent=text;
+  arena.appendChild(el);setTimeout(()=>el.remove(),1700);
+}
+
+function render(){
+  $('n').textContent=st.n.toLocaleString('ko-KR');
+  $('fill').style.width=(st.n/GOAL*100)+'%';
+  $('miss').textContent=st.miss.toLocaleString('ko-KR');
+  $('combo').textContent=combo;
+  $('time').textContent=fmt(st.active);
+  const k=stageOf(st.n);
+  if(k!==stage){
+    if(stage>=0){banner(STAGES[k].line);play('impact',.7)}
+    stage=k;img.src='img/'+STAGES[k].img+'.png';$('line').textContent=STAGES[k].line;
+  }
+}
+
+function finish(){
+  st.done=true;save();
+  $('rTime').textContent=fmt(st.active);
+  $('rCps').textContent=(st.n/Math.max(1,st.active/1000)).toFixed(2);
+  $('rMiss').textContent=st.miss.toLocaleString('ko-KR');
+  $('rCombo').textContent=st.best.toLocaleString('ko-KR');
+  $('clear').hidden=false;
+}
+
+face.addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();
+  if(!e.isTrusted||st.done)return;          // synthetic events don't count
+  if(!ctx)loadSound();
+  const now=performance.now();
+  if(now-last<40)return;                     // caps at 25 clicks per second
+  if(last&&now-last<IDLE)st.active+=now-last;
+  last=now;st.n++;combo++;if(combo>st.best)st.best=combo;
+  recent.push(now);
+  $('hint').hidden=true;
+  play('tick',.25);pop(e.clientX,e.clientY,'+1');
+  face.classList.add('hit');setTimeout(()=>face.classList.remove('hit'),60);
+  move();render();save();
+  if(st.n>=GOAL){play('impact',.9);finish()}
+});
+arena.addEventListener('pointerdown',e=>{
+  if(!e.isTrusted||st.done||e.target===face)return;
+  st.miss++;combo=0;pop(e.clientX,e.clientY,'빗나감','miss');render();save();
+});
+face.addEventListener('keydown',e=>e.preventDefault());
+face.addEventListener('click',e=>e.preventDefault());
+arena.addEventListener('contextmenu',e=>e.preventDefault());
+
+setInterval(()=>{
+  const now=performance.now();recent=recent.filter(t=>now-t<3000);
+  $('cps').textContent=(recent.length/3).toFixed(1);
+},250);
+
+let armed=0;
+$('reset').addEventListener('click',()=>{
+  const b=$('reset');
+  if(!armed){b.textContent='정말 초기화?';b.classList.add('warn');armed=setTimeout(()=>{armed=0;b.textContent='처음부터';b.classList.remove('warn')},3000);return}
+  clearTimeout(armed);armed=0;b.textContent='처음부터';b.classList.remove('warn');restart();
+});
+$('again').addEventListener('click',restart);
+function restart(){st={n:0,miss:0,active:0,best:0,done:false};combo=0;last=0;recent=[];stage=-1;save();$('clear').hidden=true;$('hint').hidden=false;render();move()}
+$('mute').addEventListener('click',()=>{muted=!muted;$('mute').textContent=muted?'소리 꺼짐':'소리 켜짐'});
+
+const ro=new ResizeObserver(()=>{if(px<0)move();else{const W=arena.clientWidth,H=arena.clientHeight,s=face.offsetWidth;if(px>W-s||py>H-s-28)move()}});
+ro.observe(arena);
+STAGES.forEach(s=>{const i=new Image();i.src='img/'+s.img+'.png'});
+render();
+if(st.done)finish();
+}
+</script>
+</body>
+</html>
