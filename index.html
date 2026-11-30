@@ -42,7 +42,7 @@ h1 .st{color:#e9c46a;font-size:.6em;vertical-align:middle;text-shadow:none}
 .btn.warn{background:var(--pink)}
 #arena{flex:1;position:relative;margin:10px;border:3px inset #e9e1d6;background:#eef6fb radial-gradient(#bcdcf066 3px,transparent 3.4px) 0 0/26px 26px;overflow:hidden;cursor:crosshair}
 #face{position:absolute;left:0;top:0;--s:clamp(84px,15vmin,132px);width:var(--s);height:var(--s);padding:0;border:4px double var(--pinkd);border-radius:50%;background:#fff;overflow:hidden;cursor:pointer;box-shadow:0 0 0 3px #fff,0 3px 0 4px #c9b7ad;touch-action:none}
-#face img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;pointer-events:none;display:block}
+#face img{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
 #face.hit{transform:scale(.9)}
 .pop{position:absolute;font:400 20px "Jua",sans-serif;pointer-events:none;color:var(--pinkd);text-shadow:1px 1px 0 #fff;animation:up .6s ease-out forwards}
 .pop.miss{color:#9aa7b0;font-size:15px}
@@ -57,7 +57,9 @@ h1 .st{color:#e9c46a;font-size:.6em;vertical-align:middle;text-shadow:none}
 .cbox{background:var(--panel);border:3px outset #efe7dc;width:min(520px,100%);text-align:center;overflow:hidden}
 .cbody{padding:18px 18px 20px;display:flex;flex-direction:column;align-items:center;gap:12px}
 #clear h2{font:400 clamp(40px,9vw,64px)/1 "Jua",sans-serif;margin:0;color:#e08ba0;text-shadow:2px 2px 0 #fff,3px 3px 0 #c9e2f2}
-.cface{width:120px;height:120px;border-radius:50%;object-fit:cover;object-position:50% 40%;border:4px double var(--pinkd);box-shadow:0 0 0 3px #fff}
+.cfaces{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.cface{width:84px;height:84px;border-radius:50%;overflow:hidden;border:4px double var(--pinkd);box-shadow:0 0 0 3px #fff;background:#fff}
+.cface img{width:100%;height:100%;object-fit:cover;display:block}
 .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
 .res div{border:2px inset #efe7dc;background:#fff;padding:8px}
 .res b{display:block;font:400 24px "Jua",sans-serif;white-space:nowrap}
@@ -87,7 +89,7 @@ h1 .st{color:#e9c46a;font-size:.6em;vertical-align:middle;text-shadow:none}
     </div>
   </header>
   <main id="arena">
-    <button id="face" type="button" tabindex="-1" aria-label="얼굴 클릭"><img src="img/something.png" alt="" draggable="false"></button>
+    <button id="face" type="button" tabindex="-1" aria-label="얼굴 클릭"><img id="faceImg" src="img/something.png" alt="" draggable="false"></button>
     <p class="hint" id="hint">☞ 얼굴을 클릭하세요! 누를 때마다 도망갑니다 ☜</p>
   </main>
   <div class="marq"><span>★ 만 번 클릭하면 클리어 ★ 매크로 금지 ★ 손목 스트레칭 필수 ★ 진행 상황은 이 브라우저에 자동 저장됩니다 ★</span></div>
@@ -97,7 +99,7 @@ h1 .st{color:#e9c46a;font-size:.6em;vertical-align:middle;text-shadow:none}
     <div class="tbar"><span class="t">♡ 축하합니다 ♡</span><span class="x">×</span></div>
     <div class="cbody">
       <h2>클리어!!</h2>
-      <img class="cface" src="img/something.png" alt="">
+      <div class="cfaces" id="cfaces"></div>
       <p class="line">만 번을 다 눌렀습니다. 손목에게 사과하세요.</p>
       <div class="res">
         <div><b id="rTime">0:00</b><span>플레이 시간</span></div>
@@ -118,8 +120,19 @@ const LINES=[
   [6000,'6,000번. 손목 괜찮아?'],[7000,'7,000번. 이제 돌아갈 수 없다'],[8000,'8,000번. 끝이 보인다'],
   [9000,'9,000번!! 마지막 천 번'],[9900,'100번 남았다!!!']
 ];
+/* each photo framed on its face: focus point (%) and zoom */
+const FACES=[
+  {src:'something',x:68,y:45,z:1.6},
+  {src:'impressed',x:50,y:45,z:1.15},
+  {src:'ghost',x:37,y:48,z:1.5},
+  {src:'joker',x:51,y:36,z:2.2}
+];
 const $=id=>document.getElementById(id);
-const arena=$('arena'), face=$('face');
+const arena=$('arena'), face=$('face'), faceImg=$('faceImg');
+const frame=(img,f)=>{img.src='img/'+f.src+'.png';img.style.objectPosition=f.x+'% '+f.y+'%';img.style.transformOrigin=f.x+'% '+f.y+'%';img.style.transform='scale('+f.z+')'};
+FACES.forEach(f=>{const i=new Image();i.src='img/'+f.src+'.png'});
+$('cfaces').innerHTML=FACES.map(()=>'<div class="cface"><img alt=""></div>').join('');
+$('cfaces').querySelectorAll('img').forEach((im,i)=>frame(im,FACES[i]));
 let st={n:0,miss:0,active:0,best:0,done:false};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.n==='number')st=Object.assign(st,s)}catch(e){}
 let combo=0,last=0,recent=[],px=-999,py=-999,lineIdx=-1,muted=false;
@@ -158,6 +171,7 @@ function banner(text){
   arena.appendChild(el);setTimeout(()=>el.remove(),1900);
 }
 function render(){
+  frame(faceImg,FACES[st.n%FACES.length]);
   $('digits').innerHTML=String(st.n).padStart(5,'0').split('').map(d=>'<span>'+d+'</span>').join('');
   const p=st.n/GOAL*100;
   $('fill').style.width=p+'%';$('pct').textContent=p.toFixed(2)+'%';
